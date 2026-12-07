@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
+const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const WORKSPACE_FILE = path.join(DATA_DIR, 'workspace.json');
 
@@ -76,6 +77,16 @@ app.post('/api/git-push', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3001;
+
+// Serve built Vite frontend in production (Render / Node hosting)
+if (fs.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(DIST_DIR, 'index.html'));
+  });
+}
+
 app.listen(PORT, () => {
-  console.log(`ThesisSync companion server running on http://localhost:${PORT}`);
+  console.log(`ThesisSync server running on port ${PORT}`);
 });
