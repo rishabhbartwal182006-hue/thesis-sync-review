@@ -71,11 +71,11 @@ export function renderSlideSvgDataUrl(
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
-export async function processPptxFile(
-  file: File,
+export async function processPptxArrayBuffer(
+  arrayBuffer: ArrayBuffer,
+  theme: 'original' | 'polished' = 'polished',
   onProgress?: (current: number, total: number) => void
 ): Promise<PageContent[]> {
-  const arrayBuffer = await file.arrayBuffer();
   const zip = await JSZip.loadAsync(arrayBuffer);
 
   const slideFiles = Object.keys(zip.files)
@@ -122,7 +122,7 @@ export async function processPptxFile(
       slideFiles.length,
       title,
       body.length > 0 ? body : ['(Visual / Media slide)'],
-      'polished'
+      theme
     );
 
     pages.push({
@@ -134,4 +134,12 @@ export async function processPptxFile(
   }
 
   return pages;
+}
+
+export async function processPptxFile(
+  file: File,
+  onProgress?: (current: number, total: number) => void
+): Promise<PageContent[]> {
+  const arrayBuffer = await file.arrayBuffer();
+  return processPptxArrayBuffer(arrayBuffer, 'polished', onProgress);
 }

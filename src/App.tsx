@@ -1,15 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BookOpen,
   ChevronLeft,
   ChevronRight,
   Download,
-  FileText,
   GitBranch,
-  Plus,
+  Loader2,
   Presentation,
-  RotateCcw,
-  ShieldCheck,
   Upload,
   UserCheck,
   Wand2,
@@ -17,7 +13,6 @@ import {
 import { ComparisonStage } from './components/ComparisonStage';
 import { ReviewSidebar } from './components/ReviewSidebar';
 import { UploadVersionModal } from './components/UploadVersionModal';
-import { INITIAL_WORKSPACE } from './data/seedThesis';
 import type {
   CommentCategory,
   CompareMode,
@@ -25,27 +20,40 @@ import type {
   PageStatus,
   ReviewComment,
   UserRole,
-  WorkspaceState,
 } from './types';
+import { processPptxArrayBuffer } from './utils/pptxProcessor';
 
-const STORAGE_KEY = 'thesis_sync_workspace_v1';
+const COMMENTS_STORAGE_KEY = 'priya_ppt_comments_v1';
+const STATUS_STORAGE_KEY = 'priya_ppt_statuses_v1';
+
+interface ManifestVersion {
+  id: string;
+  versionLabel: string;
+  createdAt: string;
+  author: string;
+  summary: string;
+  fileName: string;
+  url: string;
+}
+
+interface PptManifest {
+  projectTitle: string;
+  studentName: string;
+  university: string;
+  advisorName: string;
+  versions: ManifestVersion[];
+}
 
 export function App() {
-  const [workspace, setWorkspace] = useState<WorkspaceState>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved) as WorkspaceState;
-    } catch {
-      // ignore storage errors
-    }
-    return INITIAL_WORKSPACE;
+  const [manifestMeta, setManifestMeta] = useState<Omit<PptManifest, 'versions'>>({
+    projectTitle: 'Priya — RAWE & AIA Defense Presentation (PPTX)',
+    studentName: 'Priya (Roll No: R231021046)',
+    university: 'Shri Guru Ram Rai University, Dehradun',
+    advisorName: 'Dr. Suneeta Singh',
   });
-
-  const [activeDocId, setActiveDocId] = useState<string>(workspace.documents[0].id);
-  const activeDoc = useMemo(
-    () => workspace.documents.find((d) => d.id === activeDocId) || workspace.documents[0],
-    [workspace.documents, activeDocId]
-  );
+  const [versions, setVersions] = useState<(DocumentVersion & { url?: string })[]>([]);
+  const [loadingPpt, setLoadingPpt] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [beforeVersionId, setBeforeVersionId] = useState<string>('');
   const [afterVersionId, setAfterVersionId] = useState<string>('');
@@ -59,33 +67,104 @@ export function App() {
   const [serverOnline, setServerOnline] = useState(false);
   const [pushStatus, setPushStatus] = useState<string | null>(null);
 
-  // Sync version selectors when switching documents
-  useEffect(() => {
-    const vers = activeDoc.versions;
-    setAfterVersionId(vers[vers.length - 1]?.id || '');
-    setBeforeVersionId(vers.length > 1 ? vers[vers.length - 2].id : '');
-    setCurrentPage(1);
-    setPendingPin(null);
-    setSelectedCommentId(null);
-  }, [activeDoc.id, activeDoc.versions.length]);
+  const [comments, setComments] = useState<ReviewComment[]>(() => {
+    try {
+      const saved = localStorage.getItem(COMMENTS_STORAGE_KEY);
+      if (saved) return JSON.parse(saved) as ReviewComment[];
+    } catch {
+      // ignore
+    }
+    return [];
+  });
 
-  // Persist to localStorage + optional local server
+  const [pageStatuses, setPageStatuses] = useState<Record<number, PageStatus>>(() => {
+    try {
+      const saved = localStorage.getItem(STATUS_STORAGE_KEY);
+      if (saved) return JSON.parse(saved) as Record<number, PageStatus>;
+    } catch {
+      // ignore
+    }
+    return {};
+  });
+
+  // Load real PPTX files from /ppt/manifest.json
+  useEffect(() => {
+    let cancelled = false;
+    async function loadFromManifest() {
+      try {
+        setLoadingPpt(true);
+        const res = await fetch(`./ppt/manifest.json?t=${Date.now()}`);
+        if (!res.ok) throw new Error('Could not load ppt/manifest.json');
+        const data = (await res.json()) as PptManifest;
+        if (cancelled) return;
+
+        setManifestMeta({
+          projectTitle: data.projectTitle,
+          studentName: data.studentName,
+          university: data.university,
+          advisorName: data.advisorName,
+        });
+
+        const loadedVersions: (DocumentVersion & { url?: string })[] = [];
+        for (let i = 0; i < data.versions.length; i++) {
+          const mv = data.versions[i];
+          const pptRes = await fetch(`${mv.url}?t=${Date.now()}`);
+          if (!pptRes.ok) throw new Error(`Failed to fetch ${mv.fileName}`);
+          const buf = await pptRes.arrayBuffer();
+          const theme = i === 0 ? 'original' : 'polished';
+          const pages = await processPptxArrayBuffer(buf, theme);
+          loadedVersions.push({
+            id: mv.id,
+            versionLabel: mv.versionLabel,
+            createdAt: mv.createdAt,
+            author: mv.author,
+            summary: mv.summary,
+            fileName: mv.fileName,
+            url: mv.url,
+            pages,
+          });
+        }
+
+        if (cancelled) return;
+        setVersions(loadedVersions);
+        if (loadedVersions.length > 0) {
+          setAfterVersionId(loadedVersions[loadedVersions.length - 1].id);
+          setBeforeVersionId(
+            loadedVersions.length > 1 ? loadedVersions[loadedVersions.length - 2].id : ''
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : 'Failed to load PPTX');
+        }
+      } finally {
+        if (!cancelled) setLoadingPpt(false);
+      }
+    }
+
+    loadFromManifest();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist comments & page statuses locally and to server if online
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
+      localStorage.setItem(COMMENTS_STORAGE_KEY, JSON.stringify(comments));
+      localStorage.setItem(STATUS_STORAGE_KEY, JSON.stringify(pageStatuses));
     } catch {
-      // ignore quota exceeded for huge PDFs in localStorage
+      // ignore
     }
     if (serverOnline) {
       fetch('/api/workspace', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(workspace),
+        body: JSON.stringify({ comments, pageStatuses }),
       }).catch(() => {});
     }
-  }, [workspace, serverOnline]);
+  }, [comments, pageStatuses, serverOnline]);
 
-  // Check if local companion server is running
   useEffect(() => {
     fetch('/api/health')
       .then((res) => {
@@ -96,23 +175,20 @@ export function App() {
         return null;
       })
       .then((data) => {
-        if (data && data.documents?.length) {
-          setWorkspace(data);
-        }
+        if (data?.comments) setComments(data.comments);
+        if (data?.pageStatuses) setPageStatuses(data.pageStatuses);
       })
       .catch(() => setServerOnline(false));
   }, []);
 
   const afterVersion = useMemo(
-    () =>
-      activeDoc.versions.find((v) => v.id === afterVersionId) ||
-      activeDoc.versions[activeDoc.versions.length - 1],
-    [activeDoc.versions, afterVersionId]
+    () => versions.find((v) => v.id === afterVersionId) || versions[versions.length - 1],
+    [versions, afterVersionId]
   );
 
   const beforeVersion = useMemo(
-    () => activeDoc.versions.find((v) => v.id === beforeVersionId),
-    [activeDoc.versions, beforeVersionId]
+    () => versions.find((v) => v.id === beforeVersionId),
+    [versions, beforeVersionId]
   );
 
   const totalPages = afterVersion?.pages.length || 1;
@@ -120,7 +196,6 @@ export function App() {
   const afterPage = afterVersion?.pages[clampedPage - 1];
   const beforePage = beforeVersion?.pages[clampedPage - 1];
 
-  // Keyboard navigation
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -140,34 +215,13 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [totalPages]);
 
-  const allDocComments = useMemo(
-    () => workspace.comments.filter((c) => c.docId === activeDoc.id),
-    [workspace.comments, activeDoc.id]
-  );
-
   const pageComments = useMemo(
-    () => allDocComments.filter((c) => c.pageNumber === clampedPage),
-    [allDocComments, clampedPage]
+    () => comments.filter((c) => c.pageNumber === clampedPage),
+    [comments, clampedPage]
   );
 
-  const approvedCount = Object.values(activeDoc.pageStatuses).filter(
-    (s) => s === 'approved'
-  ).length;
+  const approvedCount = Object.values(pageStatuses).filter((s) => s === 'approved').length;
   const approvalPct = Math.round((approvedCount / Math.max(1, totalPages)) * 100);
-
-  const handleUpdatePageStatus = (status: PageStatus) => {
-    setWorkspace((prev) => ({
-      ...prev,
-      documents: prev.documents.map((d) =>
-        d.id === activeDoc.id
-          ? {
-              ...d,
-              pageStatuses: { ...d.pageStatuses, [clampedPage]: status },
-            }
-          : d
-      ),
-    }));
-  };
 
   const handleAddComment = (payload: {
     text: string;
@@ -175,9 +229,10 @@ export function App() {
     x?: number;
     y?: number;
   }) => {
+    if (!afterVersion) return;
     const newComment: ReviewComment = {
       id: `cmt-${Date.now()}`,
-      docId: activeDoc.id,
+      docId: 'priya-ppt',
       versionId: afterVersion.id,
       pageNumber: clampedPage,
       x: payload.x,
@@ -189,60 +244,32 @@ export function App() {
       text: payload.text,
       createdAt: new Date().toISOString(),
     };
-    setWorkspace((prev) => ({
-      ...prev,
-      comments: [...prev.comments, newComment],
-    }));
+    setComments((prev) => [...prev, newComment]);
     setSelectedCommentId(newComment.id);
     setPinMode(false);
   };
 
   const handleResolveComment = (commentId: string, reply: string) => {
-    setWorkspace((prev) => ({
-      ...prev,
-      comments: prev.comments.map((c) =>
+    setComments((prev) =>
+      prev.map((c) =>
         c.id === commentId
           ? {
               ...c,
               status: 'resolved',
-              resolvedInVersion: afterVersion.versionLabel,
+              resolvedInVersion: afterVersion?.versionLabel,
               editorReply: reply,
             }
           : c
-      ),
-    }));
-  };
-
-  const handleDeleteComment = (commentId: string) => {
-    setWorkspace((prev) => ({
-      ...prev,
-      comments: prev.comments.filter((c) => c.id !== commentId),
-    }));
+      )
+    );
   };
 
   const handleVersionCreated = (newVer: DocumentVersion) => {
-    setWorkspace((prev) => ({
-      ...prev,
-      documents: prev.documents.map((d) =>
-        d.id === activeDoc.id ? { ...d, versions: [...d.versions, newVer] } : d
-      ),
-    }));
-    setBeforeVersionId(afterVersion.id);
+    setVersions((prev) => [...prev, newVer]);
+    if (afterVersion) setBeforeVersionId(afterVersion.id);
     setAfterVersionId(newVer.id);
     setCompareMode('slider');
     setCurrentPage(1);
-  };
-
-  const handleExportReview = () => {
-    const blob = new Blob([JSON.stringify(workspace, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ThesisSync_Review_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handlePushToGitHub = async () => {
@@ -253,72 +280,60 @@ export function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: `Update thesis review (${activeDoc.title} ${afterVersion.versionLabel})`,
+          message: `Update Priya PPT review (${afterVersion?.versionLabel || 'latest'})`,
         }),
       });
       const data = await res.json();
-      setPushStatus(data.ok ? 'Pushed to GitHub!' : data.error || 'Push failed');
+      setPushStatus(data.ok ? 'Pushed!' : data.error || 'Push failed');
     } catch {
       setPushStatus('Push failed');
     }
     setTimeout(() => setPushStatus(null), 3500);
   };
 
-  const nextVersionLabel = `v1.${activeDoc.versions.length}`;
+  if (loadingPpt) {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-200 gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
+        <p className="text-sm font-medium">Loading Priya&apos;s Presentation (.pptx)...</p>
+      </div>
+    );
+  }
+
+  if (loadError || !afterVersion) {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center bg-slate-950 text-rose-300 gap-2 p-6 text-center">
+        <p className="text-base font-bold">Could not load presentation</p>
+        <p className="text-xs text-slate-400">{loadError || 'No versions found in ppt/manifest.json'}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
       {/* Top Navbar */}
       <header className="shrink-0 border-b border-slate-800 bg-slate-900/95 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg">
-            <BookOpen className="w-5 h-5 text-white" />
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-indigo-600 flex items-center justify-center shadow-lg">
+            <Presentation className="w-5 h-5 text-white" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-sm font-bold text-white tracking-tight">
-                {workspace.projectTitle}
+                {manifestMeta.projectTitle}
               </h1>
               <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-medium">
-                {workspace.studentName}
+                {manifestMeta.studentName}
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
-              {workspace.university} • Advisor: {workspace.advisorName}
+              {manifestMeta.university} • Advisor: {manifestMeta.advisorName}
             </p>
           </div>
         </div>
 
-        {/* Document Switcher */}
-        <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
-          {workspace.documents.map((doc) => {
-            const active = doc.id === activeDoc.id;
-            return (
-              <button
-                key={doc.id}
-                type="button"
-                onClick={() => setActiveDocId(doc.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  active
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
-              >
-                {doc.format === 'pdf' ? (
-                  <FileText className="w-3.5 h-3.5" />
-                ) : (
-                  <Presentation className="w-3.5 h-3.5" />
-                )}
-                <span className="hidden md:inline">{doc.title}</span>
-                <span className="md:hidden">{doc.format.toUpperCase()}</span>
-              </button>
-            );
-          })}
-        </div>
-
         {/* Role & Actions */}
         <div className="flex items-center gap-2">
-          {/* Progress Pill */}
           <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs">
             <span className="text-slate-400">Approved:</span>
             <div className="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
@@ -330,7 +345,6 @@ export function App() {
             <span className="font-semibold text-emerald-400">{approvalPct}%</span>
           </div>
 
-          {/* Role Toggle */}
           <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
             <button
               type="button"
@@ -358,13 +372,25 @@ export function App() {
             </button>
           </div>
 
+          {afterVersion.url && (
+            <a
+              href={afterVersion.url}
+              download={afterVersion.fileName}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors"
+              title={`Download ${afterVersion.fileName}`}
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">Download PPTX</span>
+            </a>
+          )}
+
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-colors"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Upload PDF / PPTX</span>
+            <span className="hidden sm:inline">Upload New PPTX</span>
           </button>
 
           {serverOnline && (
@@ -372,39 +398,15 @@ export function App() {
               type="button"
               onClick={handlePushToGitHub}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300"
-              title="Commit & push latest changes to GitHub"
             >
               <GitBranch className="w-3.5 h-3.5" />
               {pushStatus || 'Push to GitHub'}
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={handleExportReview}
-            className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white"
-            title="Export Review & Comments JSON"
-          >
-            <Download className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (confirm('Reset demo workspace back to initial seed data?')) {
-                localStorage.removeItem(STORAGE_KEY);
-                setWorkspace(INITIAL_WORKSPACE);
-              }
-            }}
-            className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-white"
-            title="Reset to sample thesis data"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
         </div>
       </header>
 
-      {/* Version Comparison Sub-bar */}
+      {/* Version Comparison Bar */}
       <div className="shrink-0 bg-slate-900/60 border-b border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
@@ -415,7 +417,7 @@ export function App() {
               className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-slate-200 focus:outline-none focus:border-indigo-500"
             >
               <option value="">None (Single View)</option>
-              {activeDoc.versions.map((v) => (
+              {versions.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.versionLabel} — {v.author}
                 </option>
@@ -432,7 +434,7 @@ export function App() {
               onChange={(e) => setAfterVersionId(e.target.value)}
               className="bg-slate-950 border border-emerald-500/40 rounded-lg px-2.5 py-1 text-slate-100 focus:outline-none focus:border-emerald-500"
             >
-              {activeDoc.versions.map((v) => (
+              {versions.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.versionLabel} — {v.author}
                 </option>
@@ -441,7 +443,6 @@ export function App() {
           </div>
         </div>
 
-        {/* Page Navigation */}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -452,7 +453,7 @@ export function App() {
             <ChevronLeft className="w-4 h-4" />
           </button>
           <span className="text-slate-300 font-medium min-w-[92px] text-center">
-            {activeDoc.format === 'pptx' ? 'Slide' : 'Page'} {clampedPage} of {totalPages}
+            Slide {clampedPage} of {totalPages}
           </span>
           <button
             type="button"
@@ -467,16 +468,16 @@ export function App() {
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* Left Thumbnail Strip */}
+        {/* Left Slide Thumbnails */}
         <aside className="hidden md:flex w-48 shrink-0 bg-slate-900/70 border-r border-slate-800 flex-col overflow-y-auto p-2.5 gap-2.5">
           <div className="flex items-center justify-between px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            <span>{activeDoc.format === 'pptx' ? 'Slides' : 'Pages'}</span>
+            <span>Slides</span>
             <span>{totalPages}</span>
           </div>
-          {afterVersion?.pages.map((page) => {
+          {afterVersion.pages.map((page) => {
             const active = page.pageNumber === clampedPage;
-            const status = activeDoc.pageStatuses[page.pageNumber] || 'pending';
-            const cCount = allDocComments.filter(
+            const status = pageStatuses[page.pageNumber] || 'pending';
+            const cCount = comments.filter(
               (c) => c.pageNumber === page.pageNumber && c.status !== 'resolved'
             ).length;
 
@@ -491,11 +492,11 @@ export function App() {
                     : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
                 }`}
               >
-                <div className="relative rounded-lg overflow-hidden bg-white aspect-[4/3] mb-1.5">
+                <div className="relative rounded-lg overflow-hidden bg-slate-900 aspect-[16/9] mb-1.5">
                   <img
                     src={page.imageUrl}
                     alt={page.title}
-                    className="w-full h-full object-cover object-top"
+                    className="w-full h-full object-cover"
                   />
                   <span
                     className={`absolute top-1 left-1 w-2.5 h-2.5 rounded-full border border-white ${
@@ -512,19 +513,17 @@ export function App() {
                     </span>
                   )}
                 </div>
-                <div className="flex items-center justify-between gap-1 px-0.5">
-                  <span className="text-[11px] font-semibold text-slate-200 truncate">
-                    {page.pageNumber}. {page.title}
-                  </span>
-                </div>
+                <span className="block text-[11px] font-semibold text-slate-200 truncate px-0.5">
+                  {page.pageNumber}. {page.title}
+                </span>
               </button>
             );
           })}
         </aside>
 
-        {/* Center Stage */}
+        {/* Center Comparison Stage */}
         <main className="flex-1 overflow-hidden flex flex-col">
-          {afterPage ? (
+          {afterPage && (
             <ComparisonStage
               beforePage={beforePage}
               afterPage={afterPage}
@@ -539,29 +538,29 @@ export function App() {
               selectedCommentId={selectedCommentId}
               onSelectComment={(id) => setSelectedCommentId(id)}
             />
-          ) : (
-            <div className="flex-1 flex items-center justify-center text-slate-500 text-sm">
-              No pages available. Upload a PDF or PPTX to begin.
-            </div>
           )}
         </main>
 
         {/* Right Review Sidebar */}
         <ReviewSidebar
-          docTitle={activeDoc.title}
+          docTitle={manifestMeta.projectTitle}
           currentPage={clampedPage}
-          pageStatus={activeDoc.pageStatuses[clampedPage] || 'pending'}
-          onUpdatePageStatus={handleUpdatePageStatus}
+          pageStatus={pageStatuses[clampedPage] || 'pending'}
+          onUpdatePageStatus={(status) =>
+            setPageStatuses((prev) => ({ ...prev, [clampedPage]: status }))
+          }
           comments={pageComments}
-          allDocComments={allDocComments}
-          versions={activeDoc.versions}
+          allDocComments={comments}
+          versions={versions}
           afterVersionId={afterVersion.id}
           role={role}
           pendingPin={pendingPin}
           onClearPendingPin={() => setPendingPin(null)}
           onAddComment={handleAddComment}
           onResolveComment={handleResolveComment}
-          onDeleteComment={handleDeleteComment}
+          onDeleteComment={(id) =>
+            setComments((prev) => prev.filter((c) => c.id !== id))
+          }
           selectedCommentId={selectedCommentId}
           onSelectComment={(c) => {
             setCurrentPage(c.pageNumber);
@@ -570,13 +569,12 @@ export function App() {
         />
       </div>
 
-      {/* Upload Modal */}
       <UploadVersionModal
         isOpen={uploadOpen}
         onClose={() => setUploadOpen(false)}
-        docTitle={activeDoc.title}
-        docFormat={activeDoc.format}
-        nextVersionLabel={nextVersionLabel}
+        docTitle={manifestMeta.projectTitle}
+        docFormat="pptx"
+        nextVersionLabel={`v1.${versions.length}`}
         onVersionCreated={handleVersionCreated}
       />
     </div>
