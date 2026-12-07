@@ -2,16 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
-  ChevronLeft,
-  ChevronRight,
-  Copy,
   Check,
+  Copy,
+  Eye,
   FileText,
   Loader2,
   MoveHorizontal,
   Send,
   Upload,
-  Eye,
 } from 'lucide-react';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -37,15 +35,172 @@ async function renderPdfPageToDataUrl(
   pageNumber: number
 ): Promise<string> {
   const page = await pdf.getPage(pageNumber);
-  const viewport = page.getViewport({ scale: 1.5 });
+  const viewport = page.getViewport({ scale: 1.4 });
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas not supported');
   canvas.width = viewport.width;
   canvas.height = viewport.height;
   await page.render({ canvasContext: ctx, viewport }).promise;
-  return canvas.toDataURL('image/jpeg', 0.9);
+  return canvas.toDataURL('image/jpeg', 0.88);
 }
+
+interface PdfPageCardProps {
+  pageNumber: number;
+  currentPdf: pdfjsLib.PDFDocumentProxy;
+  previousPdf: pdfjsLib.PDFDocumentProxy | null;
+  compareSlider: boolean;
+  previousLabel: string;
+  currentLabel: string;
+  onBecomeActive: (pageNumber: number) => void;
+  registerRef: (pageNumber: number, el: HTMLDivElement | null) => void;
+}
+
+const PdfPageCard: React.FC<PdfPageCardProps> = ({
+  pageNumber,
+  currentPdf,
+  previousPdf,
+  compareSlider,
+  previousLabel,
+  currentLabel,
+  onBecomeActive,
+  registerRef,
+}) => {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [afterImg, setAfterImg] = useState<string | null>(null);
+  const [beforeImg, setBeforeImg] = useState<string | null>(null);
+  const [sliderPos, setSliderPos] = useState(50);
+  const draggingRef = useRef(false);
+
+  // Lazy-render when near viewport + detect active page on scroll
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+
+    const renderObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          if (!afterImg) {
+            renderPdfPageToDataUrl(currentPdf, pageNumber)
+              .then(setAfterImg)
+              .catch(() => {});
+          }
+          if (previousPdf && pageNumber <= previousPdf.numPages && !beforeImg) {
+            renderPdfPageToDataUrl(previousPdf, pageNumber)
+              .then(setBeforeImg)
+              .catch(() => {});
+          }
+        }
+      },
+      { rootMargin: '700px 0px' }
+    );
+
+    const activeObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          onBecomeActive(pageNumber);
+        }
+      },
+      { threshold: 0.45 }
+    );
+
+    renderObserver.observe(el);
+    activeObserver.observe(el);
+    return () => {
+      renderObserver.disconnect();
+      activeObserver.disconnect();
+    };
+  }, [currentPdf, previousPdf, pageNumber, afterImg, beforeImg, onBecomeActive]);
+
+  // Reset cached images if PDF document instance changes
+  useEffect(() => {
+    setAfterImg(null);
+    setBeforeImg(null);
+  }, [currentPdf, previousPdf]);
+
+  const updateSlider = (clientX: number) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pct = Math.max(2, Math.min(98, ((clientX - rect.left) / rect.width) * 100));
+    setSliderPos(pct);
+  };
+
+  return (
+    <div
+      ref={(el) => {
+        cardRef.current = el;
+        registerRef(pageNumber, el);
+      }}
+      onPointerMove={(e) => {
+        if (draggingRef.current && compareSlider) updateSlider(e.clientX);
+      }}
+      onPointerUp={() => {
+        draggingRef.current = false;
+      }}
+      onPointerLeave={() => {
+        draggingRef.current = false;
+      }}
+      className="relative w-full rounded-xl overflow-hidden border border-slate-800 bg-white shadow-2xl select-none"
+    >
+      <div className="absolute bottom-2.5 right-2.5 z-10 px-2 py-0.5 rounded bg-slate-950/75 text-slate-200 text-[11px] font-medium pointer-events-none">
+        Page {pageNumber}
+      </div>
+
+      {!afterImg ? (
+        <div className="h-[780px] flex items-center justify-center bg-slate-900 text-slate-500 text-xs gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+          Loading Page {pageNumber}...
+        </div>
+      ) : (
+        <img
+          src={afterImg}
+          alt={`Page ${pageNumber}`}
+          className="w-full h-auto block pointer-events-none"
+          draggable={false}
+        />
+      )}
+
+      {compareSlider && beforeImg && afterImg && (
+        <>
+          <div
+            style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
+            className="absolute inset-0 pointer-events-none"
+          >
+            <img
+              src={beforeImg}
+              alt={`Before Page ${pageNumber}`}
+              className="w-full h-full object-contain block"
+              draggable={false}
+            />
+          </div>
+
+          <div className="absolute top-3 left-3 px-2 py-1 rounded bg-slate-950/80 text-rose-300 text-[11px] font-bold pointer-events-none">
+            BEFORE ({previousLabel || 'Prev'})
+          </div>
+          <div className="absolute top-3 right-3 px-2 py-1 rounded bg-slate-950/80 text-emerald-300 text-[11px] font-bold pointer-events-none">
+            AFTER ({currentLabel || 'New'})
+          </div>
+
+          <div
+            style={{ left: `${sliderPos}%` }}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              draggingRef.current = true;
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            }}
+            className="absolute top-0 bottom-0 -translate-x-1/2 z-20 w-8 flex items-center justify-center cursor-ew-resize"
+          >
+            <div className="w-0.5 h-full bg-indigo-500" />
+            <div className="absolute w-8 h-8 rounded-full bg-indigo-600 border-2 border-white shadow-lg flex items-center justify-center text-white">
+              <MoveHorizontal className="w-4 h-4" />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
 
 export function App() {
   const [meta, setMeta] = useState<PdfMeta | null>(null);
@@ -53,16 +208,9 @@ export function App() {
   const [currentPdf, setCurrentPdf] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [previousPdf, setPreviousPdf] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
 
-  const [pageNumber, setPageNumber] = useState(1);
+  const [activePage, setActivePage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  const [afterImg, setAfterImg] = useState<string | null>(null);
-  const [beforeImg, setBeforeImg] = useState<string | null>(null);
-  const [renderingPage, setRenderingPage] = useState(false);
-
   const [compareSlider, setCompareSlider] = useState(false);
-  const [sliderPos, setSliderPos] = useState(50);
-  const stageRef = useRef<HTMLDivElement>(null);
-  const draggingRef = useRef(false);
 
   const [comments, setComments] = useState<PageComment[]>([]);
   const [commentText, setCommentText] = useState('');
@@ -72,6 +220,7 @@ export function App() {
   const [summaryInput, setSummaryInput] = useState('');
   const [showUploadBox, setShowUploadBox] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   const loadLivePdfs = async () => {
     try {
@@ -89,9 +238,9 @@ export function App() {
         const curDoc = await pdfjsLib.getDocument({ data: curBuf }).promise;
         setCurrentPdf(curDoc);
         setTotalPages(curDoc.numPages);
-        setPageNumber((p) => Math.min(Math.max(1, p), curDoc.numPages));
       } else {
         setCurrentPdf(null);
+        setTotalPages(0);
       }
 
       if (metaData.hasPrevious) {
@@ -107,7 +256,7 @@ export function App() {
         setComments(await cRes.json());
       }
     } catch {
-      // ignore if server not reachable
+      // ignore if server offline
     } finally {
       setLoading(false);
     }
@@ -117,42 +266,11 @@ export function App() {
     loadLivePdfs();
   }, []);
 
-  // Render active page on demand (fast for 100+ page PDFs)
-  useEffect(() => {
-    let cancelled = false;
-    async function render() {
-      if (!currentPdf) return;
-      setRenderingPage(true);
-      try {
-        const curUrl = await renderPdfPageToDataUrl(currentPdf, pageNumber);
-        let prevUrl: string | null = null;
-        if (previousPdf && pageNumber <= previousPdf.numPages) {
-          prevUrl = await renderPdfPageToDataUrl(previousPdf, pageNumber);
-        }
-        if (!cancelled) {
-          setAfterImg(curUrl);
-          setBeforeImg(prevUrl);
-        }
-      } finally {
-        if (!cancelled) setRenderingPage(false);
-      }
-    }
-    render();
-    return () => {
-      cancelled = true;
-    };
-  }, [currentPdf, previousPdf, pageNumber]);
-
-  // Keyboard navigation
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === 'ArrowLeft') setPageNumber((p) => Math.max(1, p - 1));
-      if (e.key === 'ArrowRight') setPageNumber((p) => Math.min(totalPages || 1, p + 1));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [totalPages]);
+  const jumpToPage = (target: number) => {
+    const clamped = Math.min(Math.max(1, target), totalPages || 1);
+    setActivePage(clamped);
+    pageRefs.current[clamped]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const handleUploadPdf = async (file: File) => {
     setUploading(true);
@@ -178,7 +296,7 @@ export function App() {
       ...comments,
       {
         id: `c-${Date.now()}`,
-        pageNumber,
+        pageNumber: activePage,
         text: commentText.trim(),
         createdAt: new Date().toISOString(),
       },
@@ -202,19 +320,11 @@ export function App() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const updateSlider = (clientX: number) => {
-    const el = stageRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const pct = Math.max(2, Math.min(98, ((clientX - rect.left) / rect.width) * 100));
-    setSliderPos(pct);
-  };
-
-  const pageComments = comments.filter((c) => c.pageNumber === pageNumber);
+  const pageComments = comments.filter((c) => c.pageNumber === activePage);
 
   return (
     <div className="h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
-      {/* Simple Header */}
+      {/* Header */}
       <header className="shrink-0 border-b border-slate-800 bg-slate-900 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
@@ -237,7 +347,7 @@ export function App() {
         </div>
 
         <div className="flex items-center gap-2">
-          {beforeImg && (
+          {previousPdf && (
             <button
               type="button"
               onClick={() => setCompareSlider((s) => !s)}
@@ -253,38 +363,20 @@ export function App() {
           )}
 
           {totalPages > 0 && (
-            <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs">
-              <button
-                type="button"
-                disabled={pageNumber <= 1}
-                onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-                className="p-1 rounded hover:bg-slate-800 disabled:opacity-30"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="px-1 font-medium">
-                Page{' '}
-                <input
-                  type="number"
-                  min={1}
-                  max={totalPages}
-                  value={pageNumber}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value, 10);
-                    if (!isNaN(val)) setPageNumber(Math.min(Math.max(1, val), totalPages));
-                  }}
-                  className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-white"
-                />{' '}
-                of {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={pageNumber >= totalPages}
-                onClick={() => setPageNumber((p) => Math.min(totalPages, p + 1))}
-                className="p-1 rounded hover:bg-slate-800 disabled:opacity-30"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+            <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs">
+              <span className="text-slate-400">Page</span>
+              <input
+                type="number"
+                min={1}
+                max={totalPages}
+                value={activePage}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  if (!isNaN(val)) jumpToPage(val);
+                }}
+                className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-white"
+              />
+              <span className="text-slate-400">of {totalPages}</span>
             </div>
           )}
 
@@ -299,7 +391,7 @@ export function App() {
         </div>
       </header>
 
-      {/* Optional Upload Bar (for Rishabh) */}
+      {/* Upload Bar */}
       {showUploadBox && (
         <div className="shrink-0 bg-slate-900/90 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
           <input
@@ -333,103 +425,54 @@ export function App() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* PDF Page Viewer */}
-        <main className="flex-1 overflow-auto p-4 md:p-6 flex items-start justify-center bg-slate-950">
+        {/* Continuous Smooth Vertical PDF Scroll */}
+        <main className="flex-1 overflow-y-auto scroll-smooth p-4 md:p-6 bg-slate-950">
           {loading ? (
-            <div className="my-auto flex flex-col items-center gap-2 text-slate-400">
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-slate-400">
               <Loader2 className="w-7 h-7 animate-spin text-indigo-400" />
               <p className="text-xs">Loading live PDF...</p>
             </div>
           ) : !currentPdf ? (
-            <div className="my-auto max-w-md text-center space-y-3 bg-slate-900 border border-slate-800 rounded-2xl p-6">
-              <FileText className="w-10 h-10 mx-auto text-indigo-400" />
-              <h2 className="text-base font-bold text-white">No PDF uploaded yet</h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Click <strong>Update PDF</strong> above to upload Priya&apos;s PDF directly to this live server. Nothing is pushed to GitHub — Priya will see it live here right away.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowUploadBox(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                Upload PDF Now
-              </button>
+            <div className="h-full flex items-center justify-center">
+              <div className="max-w-md text-center space-y-3 bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                <FileText className="w-10 h-10 mx-auto text-indigo-400" />
+                <h2 className="text-base font-bold text-white">No PDF uploaded yet</h2>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Click <strong>Update PDF</strong> above to upload Priya&apos;s PDF directly to this live server. Nothing is pushed to GitHub — Priya will see it live here right away.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowUploadBox(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload PDF Now
+                </button>
+              </div>
             </div>
           ) : (
-            <div className="w-full max-w-3xl space-y-3">
+            <div className="w-full max-w-3xl mx-auto space-y-5 pb-10">
               {meta?.summary && (
                 <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-200">
                   <strong>Latest Update ({meta.currentLabel}):</strong> {meta.summary}
                 </div>
               )}
 
-              <div
-                ref={stageRef}
-                onPointerMove={(e) => {
-                  if (draggingRef.current && compareSlider) updateSlider(e.clientX);
-                }}
-                onPointerUp={() => {
-                  draggingRef.current = false;
-                }}
-                onPointerLeave={() => {
-                  draggingRef.current = false;
-                }}
-                className="relative rounded-xl overflow-hidden border border-slate-800 bg-white shadow-2xl select-none"
-              >
-                {renderingPage && !afterImg ? (
-                  <div className="h-[700px] flex items-center justify-center bg-slate-900">
-                    <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
-                  </div>
-                ) : (
-                  afterImg && (
-                    <img
-                      src={afterImg}
-                      alt={`Page ${pageNumber}`}
-                      className="w-full h-auto block pointer-events-none"
-                      draggable={false}
-                    />
-                  )
-                )}
-
-                {compareSlider && beforeImg && (
-                  <>
-                    <div
-                      style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
-                      className="absolute inset-0 pointer-events-none"
-                    >
-                      <img
-                        src={beforeImg}
-                        alt={`Previous Page ${pageNumber}`}
-                        className="w-full h-full object-contain block"
-                        draggable={false}
-                      />
-                    </div>
-
-                    <div className="absolute top-3 left-3 px-2 py-1 rounded bg-slate-950/80 text-rose-300 text-[11px] font-bold pointer-events-none">
-                      BEFORE ({meta?.previousLabel || 'Prev'})
-                    </div>
-                    <div className="absolute top-3 right-3 px-2 py-1 rounded bg-slate-950/80 text-emerald-300 text-[11px] font-bold pointer-events-none">
-                      AFTER ({meta?.currentLabel || 'New'})
-                    </div>
-
-                    <div
-                      style={{ left: `${sliderPos}%` }}
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        draggingRef.current = true;
-                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                      }}
-                      className="absolute top-0 bottom-0 -translate-x-1/2 z-20 w-8 flex items-center justify-center cursor-ew-resize"
-                    >
-                      <div className="w-0.5 h-full bg-indigo-500" />
-                      <div className="absolute w-8 h-8 rounded-full bg-indigo-600 border-2 border-white shadow-lg flex items-center justify-center text-white">
-                        <MoveHorizontal className="w-4 h-4" />
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
+                <PdfPageCard
+                  key={num}
+                  pageNumber={num}
+                  currentPdf={currentPdf}
+                  previousPdf={previousPdf}
+                  compareSlider={compareSlider}
+                  previousLabel={meta?.previousLabel || 'Prev'}
+                  currentLabel={meta?.currentLabel || 'New'}
+                  onBecomeActive={setActivePage}
+                  registerRef={(p, el) => {
+                    pageRefs.current[p] = el;
+                  }}
+                />
+              ))}
             </div>
           )}
         </main>
@@ -438,7 +481,7 @@ export function App() {
         <aside className="w-full lg:w-80 shrink-0 bg-slate-900 border-l border-slate-800 flex flex-col h-full">
           <div className="p-3.5 border-b border-slate-800 flex items-center justify-between">
             <span className="text-xs font-bold text-white">
-              Notes for Page {pageNumber} ({pageComments.length})
+              Notes for Page {activePage} ({pageComments.length})
             </span>
             <button
               type="button"
@@ -453,7 +496,7 @@ export function App() {
           <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
             {pageComments.length === 0 ? (
               <p className="text-xs text-slate-500 text-center py-8">
-                No notes on Page {pageNumber} yet.
+                No notes on Page {activePage} yet.
               </p>
             ) : (
               pageComments.map((c) => (
@@ -475,7 +518,7 @@ export function App() {
               type="text"
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
-              placeholder={`Note for Page ${pageNumber}...`}
+              placeholder={`Note for Page ${activePage}...`}
               className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
             />
             <button
