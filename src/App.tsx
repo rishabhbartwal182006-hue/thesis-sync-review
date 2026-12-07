@@ -189,12 +189,55 @@ const PdfPageCard: React.FC<PdfPageCardProps> = ({
               draggingRef.current = true;
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             }}
-            className="touch-none absolute top-0 bottom-0 -translate-x-1/2 z-20 w-10 flex items-center justify-center cursor-ew-resize"
+            onPointerMove={(e) => {
+              if (draggingRef.current) {
+                e.stopPropagation();
+                updateSlider(e.clientX);
+              }
+            }}
+            onPointerUp={(e) => {
+              draggingRef.current = false;
+              try {
+                (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+            }}
+            onPointerCancel={() => {
+              draggingRef.current = false;
+            }}
+            onTouchStart={(e) => {
+              e.stopPropagation();
+              draggingRef.current = true;
+            }}
+            onTouchMove={(e) => {
+              if (e.touches[0]) {
+                e.stopPropagation();
+                updateSlider(e.touches[0].clientX);
+              }
+            }}
+            onTouchEnd={() => {
+              draggingRef.current = false;
+            }}
+            className="touch-none absolute top-0 bottom-0 -translate-x-1/2 z-20 w-12 flex items-center justify-center cursor-ew-resize"
           >
-            <div className="w-0.5 h-full bg-indigo-500" />
-            <div className="absolute w-8 h-8 rounded-full bg-indigo-600 border-2 border-white shadow-lg flex items-center justify-center text-white">
+            <div className="w-0.5 h-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.9)]" />
+            <div className="absolute w-9 h-9 rounded-full bg-indigo-600 border-2 border-white shadow-lg flex items-center justify-center text-white">
               <MoveHorizontal className="w-4 h-4" />
             </div>
+          </div>
+
+          <div className="absolute bottom-2 left-2 right-20 z-20 flex items-center gap-2 bg-slate-950/80 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-700/70">
+            <span className="text-[10px] font-bold text-rose-300 shrink-0">Before</span>
+            <input
+              type="range"
+              min={2}
+              max={98}
+              value={Math.round(sliderPos)}
+              onChange={(e) => setSliderPos(Number(e.target.value))}
+              className="w-full h-1.5 accent-indigo-500 cursor-pointer"
+            />
+            <span className="text-[10px] font-bold text-emerald-300 shrink-0">After</span>
           </div>
         </>
       )}

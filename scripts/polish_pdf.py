@@ -9,6 +9,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import (
     Image as RLImage,
+    PageBreak,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -666,12 +667,19 @@ def main():
     f26.extend([
         P("Day 13 (18 July 2026): Agro-Climatic Zones in India (Dr. A.K. Singh)", S_H2),
         P("ICAR has identified 15 agro-climatic zones in India (e.g., Western Himalayas, Western Coastal Plains &amp; Ghats, Gujarat Plains &amp; Hills) to guide location-specific agricultural strategies."),
+    ])
+    if len(p28_imgs) >= 1:
+        f26.append(rl_img(p28_imgs[0], max_w=5.8 * inch, max_h=2.5 * inch))
+        f26.append(Spacer(1, 6))
+    f26.extend([
         P("Day 15–16 (20–21 July 2026): Azolla Cultivation ('Green Gold')", S_H2),
         B("<b>Why Green Gold:</b> 25–35% protein feed, nitrogen-fixing biofertilizer (<i>Anabaena azollae</i>), doubles biomass in 3–5 days, suppresses paddy weeds."),
         B("<b>Cultivation Steps:</b> Partially shaded pond (10–20 cm deep) → 2–3 cm soil + 2 kg/sq.m cow dung + 10–20 g/sq.m superphosphate → Inoculate 300–500 g/sq.m Azolla (5–10 cm water, pH 5.5–7.0) → Harvest in 10–15 days."),
     ])
-    if p28_imgs:
-        f26.append(rl_img(p28_imgs[-1], max_w=4.4 * inch, max_h=2.0 * inch))
+    if len(p28_imgs) >= 2:
+        f26.append(rl_img(p28_imgs[1], max_w=4.8 * inch, max_h=2.2 * inch))
+    if len(p28_imgs) >= 3:
+        f26.append(rl_img(p28_imgs[2], max_w=4.8 * inch, max_h=1.5 * inch))
     add_bytes(make_pdf_bytes(f26))
 
     # P30–P37: Plant Clinic, Natural Farming, Protected Cultivation, Evolution
@@ -872,6 +880,293 @@ def main():
     # P101–P105: AIA photo collages & flowcharts (copy verbatim)
     for p in range(101, 106):
         copy_orig(p)
+
+    # New AIA & Natural Farming Modules requested
+    add_bytes(make_pdf_bytes([
+        # 1. Plantica - IARD Dehradun (1 page)
+        P("Plantica – Indian Academy of Rural Development (IARD), Dehradun", S_H1),
+        Spacer(1, 6),
+        P(
+            "Plantica – Indian Academy of Rural Development (IARD), Dehradun (Uttarakhand) is a "
+            "registered agricultural research, training, and capacity-building organization working "
+            "to bridge modern agricultural science with rural entrepreneurship and skill development."
+        ),
+        P("Establishment & Institutional Profile", S_H2),
+        B("<b>Location:</b> Dehradun, Uttarakhand (serving hill and plain farming communities across North India)."),
+        B("<b>Mandate:</b> Applied agricultural research, skill-oriented student training (RAWE/AIA), farmer advisory, and promotion of sustainable &amp; organic farming."),
+        B("<b>Focus Areas:</b> Organic farming, bio-input production, mushroom cultivation, food processing, nursery management, and agribusiness entrepreneurship."),
+        P("Trainings &amp; Academic Exposure", S_H2),
+        B("Orientation on sustainable agriculture, rural development models, and value-chain linkages."),
+        B("Interactive lectures by subject-matter specialists on food processing, organic certification, agribusiness management, and zero-budget natural farming."),
+        B("Guidance on preparing project reports, cost–benefit analysis, and agri-startup business plans."),
+        P("Practical Hands-On Activities Conducted", S_H2),
+        B("Preparation of organic manures and bio-enhancers: Vermicompost (Pit &amp; Bed methods), NADEP compost, and Vermiwash."),
+        B("Preparation of natural farming formulations: Jeevamrit, Beejamrit, Neemastra, Brahmastra, and Agniastra."),
+        B("Food processing &amp; value addition: Packaging, labelling, quality grading, and shelf-life management of herbal tea, honey, and pickles."),
+        PageBreak(),
+
+        # 2. Lecture on Food Processing (1 page)
+        P("Lecture on Food Processing &amp; Value Addition", S_H1),
+        Spacer(1, 6),
+        P(
+            "Food processing transforms raw agricultural and horticultural produce into safe, "
+            "nutritious, shelf-stable, and market-ready products. It plays a vital role in reducing "
+            "post-harvest losses (which range from 15–30% in fruits and vegetables) and increasing "
+            "farmer income through value addition."
+        ),
+        P("Objectives of Food Processing", S_H2),
+        B("<b>Preservation:</b> Extending shelf life by inhibiting microbial spoilage and enzymatic browning."),
+        B("<b>Value Addition:</b> Converting low-margin raw produce into high-value products (jams, squashes, pickles, herbal teas, dehydrated chips)."),
+        B("<b>Year-Round Availability:</b> Making seasonal fruits and vegetables available during off-seasons."),
+        B("<b>Employment Generation:</b> Creating rural micro-enterprises for youth and women Self-Help Groups (SHGs)."),
+        P("Key Processing &amp; Preservation Techniques", S_H2),
+        B("<b>Thermal Processing:</b> Blanching, pasteurization, and sterilization to inactivate enzymes and pathogens."),
+        B("<b>Drying &amp; Dehydration:</b> Solar and shade drying (e.g., bay leaf green tea blends, banana chips) to reduce moisture below critical microbial thresholds."),
+        B("<b>Chemical &amp; Natural Preservation:</b> Use of sugar (65–70° Brix in jams), salt &amp; oil (mushroom and mixed pickles), and citric acid / KMS (squashes)."),
+        B("<b>Packaging, Labelling &amp; FSSAI Compliance:</b> Airtight food-grade jars/pouches, batch coding, nutritional labelling, net weight verification, and hygienic storage."),
+        PageBreak(),
+
+        # 3. Lecture on Organic Farming (1-2 pages)
+        P("Lecture on Organic Farming", S_H1),
+        Spacer(1, 6),
+        P(
+            "Organic farming is an ecological production management system that promotes and enhances "
+            "biodiversity, biological cycles, and soil biological activity. It avoids synthetic "
+            "fertilizers, chemical pesticides, growth regulators, and genetically modified organisms, "
+            "relying instead on on-farm organic inputs, crop rotations, and biological pest control."
+        ),
+        P("Four Principles of Organic Farming (IFOAM)", S_H2),
+        B("<b>Principle of Health:</b> Sustaining and enhancing the health of soil, plants, animals, humans, and the planet as one indivisible whole."),
+        B("<b>Principle of Ecology:</b> Emulating and sustaining living ecological systems and natural nutrient cycles."),
+        B("<b>Principle of Fairness:</b> Ensuring equity, respect, and fair livelihoods for farmers, workers, and consumers."),
+        B("<b>Principle of Care:</b> Managing agriculture responsibly to protect current and future generations and the environment."),
+        P("Core Components &amp; Practices", S_H2),
+        B("<b>Soil Fertility Management:</b> Application of Farmyard Manure (FYM), Vermicompost, NADEP compost, green manuring (<i>Sesbania</i>/<i>Crotalaria</i>), and biofertilizers (<i>Rhizobium</i>, <i>Azotobacter</i>, PSB)."),
+        B("<b>Crop Rotation &amp; Intercropping:</b> Alternating cereals with legumes to fix atmospheric nitrogen and break pest/disease cycles."),
+        B("<b>Mulching &amp; Cover Cropping:</b> Conserving soil moisture, suppressing weeds, and regulating soil temperature."),
+        B("<b>Organic Pest &amp; Disease Management:</b> Botanical extracts (Neemastra, Agniastra), pheromone traps, sticky traps, and bio-control agents (<i>Trichoderma</i>, <i>Pseudomonas</i>, <i>Beauveria</i>)."),
+        P("Organic Certification &amp; Benefits", S_H2),
+        P(
+            "In India, organic produce is certified under NPOP (National Programme for Organic Production) "
+            "and PGS-India (Participatory Guarantee System), with a standard 2–3 year conversion period. "
+            "Key benefits include improved soil organic carbon, reduced input costs, premium market prices "
+            "(15–30% higher), chemical-free food, and long-term climate resilience."
+        ),
+        PageBreak(),
+
+        # 4. Lecture on Agribusiness Management (1-2 pages)
+        P("Lecture on Agribusiness Management", S_H1),
+        Spacer(1, 6),
+        P(
+            "Agribusiness management applies business, economic, and managerial principles to the "
+            "entire agricultural value chain—from input supply and farm production to processing, "
+            "storage, branding, and retail marketing—transforming traditional farming into a "
+            "profitable enterprise."
+        ),
+        P("Scope &amp; Sub-Sectors of Agribusiness", S_H2),
+        B("<b>Input Sector:</b> Certified seeds, biofertilizers, organic manures, farm machinery, and micro-irrigation systems."),
+        B("<b>Farm Production Sector:</b> High-value horticulture, protected cultivation, dairy, poultry, and commercial seed production."),
+        B("<b>Processing &amp; Value-Addition Sector:</b> Grading, sorting, packaging, cold storage, herbal tea blending, honey processing, and pickles."),
+        B("<b>Marketing &amp; Institutional Sector:</b> Farmer Producer Organizations (FPOs), e-NAM, direct-to-consumer branding, and export linkages."),
+        P("Key Management Functions in Agri-Enterprises", S_H2),
+        B("<b>Planning &amp; Financial Budgeting:</b> Estimating fixed and variable costs, Benefit–Cost (B:C) ratio, break-even analysis, and working capital."),
+        B("<b>Supply Chain &amp; Inventory Management:</b> Minimizing post-harvest spoilage through cold chains, FIFO stock rotation, and timely transport."),
+        B("<b>Branding, Packaging &amp; Pricing:</b> Creating attractive, FSSAI-compliant labels and competitive pricing strategies for local and urban markets."),
+        B("<b>Government Support &amp; Credit:</b> Leveraging NABARD schemes, Kisan Credit Card (KCC), PM-FME (for food micro-enterprises), and FPO equity grants."),
+        P("Role of FPOs &amp; Agri-Startups", S_H2),
+        P(
+            "Farmer Producer Organizations (FPOs) aggregate small and marginal farmers to achieve "
+            "economies of scale in input procurement, collective bargaining, shared processing "
+            "infrastructure, and direct market access—substantially boosting net farm income."
+        ),
+        PageBreak(),
+
+        # 5. Preparation of Vermicompost: Pit Method & Bed Method (3-4 pages)
+        P("Preparation of Vermicompost", S_H1),
+        Spacer(1, 6),
+        P(
+            "Vermicomposting is the biotechnological process of converting biodegradable organic "
+            "wastes (crop residues, animal dung, kitchen waste, leaf litter) into nutrient-rich "
+            "humus-like manure called <b>vermicompost</b> using epigeic earthworms. Commonly used "
+            "species in India include <b><i>Eisenia fetida</i></b> (Red Wiggler), <b><i>Eudrilus eugeniae</i></b> "
+            "(African Nightcrawler), and <b><i>Perionyx excavatus</i></b>."
+        ),
+        P("Raw Materials Required", S_H2),
+        B("<b>Organic Waste:</b> Chopped crop residues, dry leaves, vegetable waste, and weed biomass (free from glass, plastic, and stones)."),
+        B("<b>Animal Dung:</b> Partially decomposed cow dung (15–20 days old to avoid excess heat during thermophilic phase)."),
+        B("<b>Earthworms:</b> 1,000–1,500 adult earthworms (~1 kg) per sq. meter of bed/pit area."),
+        B("<b>Moisture &amp; Shade:</b> Clean water for sprinkling and a thatched/shade-net roof to protect from direct sunlight and heavy rain."),
+        Spacer(1, 6),
+        P("Method 1: Pit Method of Vermicomposting", S_H2),
+        P(
+            "The Pit Method is suited for regions with moderate rainfall and well-drained soils, "
+            "where composting is carried out in brick-lined or earthen pits."
+        ),
+        B("<b>Step 1 — Pit Construction:</b> Dig or construct a brick-lined pit of standard size <b>3 m (L) × 1 m (W) × 0.75–1 m (D)</b> under a shaded shed with a slight slope for drainage."),
+        B("<b>Step 2 — Basal Bedding Layer:</b> Place a 5–7 cm layer of broken bricks/pebbles and coarse sand at the bottom for drainage, followed by a 10–15 cm layer of loamy soil."),
+        B("<b>Step 3 — Pre-Decomposition &amp; Layering:</b> Spread a 15 cm layer of partially decomposed cow dung, followed by a 15–20 cm layer of chopped dry/green organic waste. Repeat alternate layers until the pit is filled up to 15 cm below the rim."),
+        B("<b>Step 4 — Pre-Cooling (7–10 Days):</b> Sprinkle water to maintain 50–60% moisture and leave for 7–10 days so initial decomposition heat subsides (temperature &lt;30°C)."),
+        B("<b>Step 5 — Earthworm Release:</b> Release 1.5–2 kg of <i>Eisenia fetida</i> uniformly on top of the moist bedding; worms burrow downward naturally."),
+        B("<b>Step 6 — Covering &amp; Maintenance:</b> Cover with gunny bags or dry paddy straw. Sprinkle water every 2–3 days to keep moisture at 40–50% and temperature at 20–30°C."),
+        B("<b>Step 7 — Harvesting (60–75 Days):</b> Stop watering 4–5 days before harvest; worms migrate to the moist lower zone. Collect the dark, granular vermicompost from the top and sieve through a 2–3 mm mesh."),
+        PageBreak(),
+
+        P("Method 2: Bed Method of Vermicomposting", S_H2),
+        P(
+            "The Bed Method (Raised Bed / HDPE Vermibed) is the most popular commercial method "
+            "because it prevents waterlogging, allows easy aeration, and simplifies harvesting."
+        ),
+        B("<b>Step 1 — Site &amp; Bed Setup:</b> Prepare a levelled, shaded floor (concrete or compacted soil). Set up raised beds or portable HDPE vermibeds of size <b>12 ft × 4 ft × 2 ft</b> (approx. 3.6 m × 1.2 m × 0.6 m) with side aeration vents."),
+        B("<b>Step 2 — Bottom Bedding:</b> Spread a 5–8 cm layer of dry coconut coir, banana stem pieces, or chopped dry paddy straw at the base to retain moisture and aid drainage."),
+        B("<b>Step 3 — Dung &amp; Waste Layering:</b> Add a 15 cm layer of 15-day-old cow dung slurry, followed by 15 cm of chopped agricultural/vegetable waste. Maintain a Carbon:Nitrogen (C:N) ratio around 30:1."),
+        B("<b>Step 4 — Cooling &amp; Inoculation:</b> Water the bed and wait 5–7 days for heat dissipation. Release 2–3 kg of healthy earthworms along the top surface."),
+        B("<b>Step 5 — Mulching &amp; Moisture Control:</b> Cover the bed with wet gunny sacks or shade cloth. Maintain 50–60% moisture (squeeze test: a few drops of water when pressed in fist) and protect from ants, birds, and rodents."),
+        B("<b>Step 6 — Turning &amp; Monitoring:</b> Gently loosen the upper layer once every 15 days without disturbing worms; check for foul odour (indicates anaerobic waterlogging)."),
+        B("<b>Step 7 — Harvesting (45–60 Days):</b> When the top turns tea-leaf-like, dark brown, and odourless, stop watering for 3–4 days, heap the compost into cones in sunlight so worms move to the base, and harvest the outer compost."),
+        Spacer(1, 8),
+        P("Comparison: Pit Method vs. Bed Method", S_H2),
+        styled_table(
+            [
+                ["Parameter", "Pit Method", "Bed Method (Raised / HDPE)"],
+                ["Structure", "Underground / brick-lined pit", "Above-ground raised bed or HDPE bag"],
+                ["Waterlogging Risk", "Higher during heavy monsoon", "Very low; excess water drains easily"],
+                ["Aeration &amp; Turning", "Moderate; harder to turn", "Excellent aeration; easy handling"],
+                ["Composting Duration", "60–75 days", "45–60 days (faster)"],
+                ["Portability &amp; Cost", "Fixed; higher masonry cost", "Portable; low setup cost (HDPE beds)"],
+            ],
+            [1.6 * inch, 2.5 * inch, 2.5 * inch],
+        ),
+        PageBreak(),
+
+        P("Nutrient Profile, Precautions &amp; Benefits of Vermicompost", S_H2),
+        styled_table(
+            [
+                ["Nutrient / Property", "Typical Content in Vermicompost"],
+                ["Organic Carbon", "9.5 – 17.98%"],
+                ["Nitrogen (N)", "1.5 – 2.2%"],
+                ["Phosphorus (P2O5)", "1.2 – 1.8%"],
+                ["Potassium (K2O)", "1.0 – 1.5%"],
+                ["pH &amp; Micronutrients", "pH 6.8–7.2; rich in Ca, Mg, Zn, Fe, Cu, humic acid &amp; auxins"],
+            ],
+            [2.6 * inch, 4.0 * inch],
+        ),
+        Spacer(1, 8),
+        P("<b>Precautions During Vermicomposting:</b>", S_H2),
+        B("Never use fresh hot dung directly; always pre-compost for 15 days."),
+        B("Avoid citrus peels, onion/garlic waste in excess, meat, dairy, plastics, and chemical-treated residues."),
+        B("Maintain shade, 40–60% moisture, and protect beds from red ants (use turmeric/water channels around stands)."),
+        P("<b>Application Rate:</b> 2–3 tonnes/ha for field crops; 4–5 tonnes/ha for vegetables; 5–10 kg/tree for fruit orchards.", S_LEFT),
+        PageBreak(),
+
+        # 6. Preparation of NADEP Composting (1-2 pages)
+        P("Preparation of NADEP Composting", S_H1),
+        Spacer(1, 6),
+        P(
+            "Developed by Gandhian farmer Narayan Deotao Pandharipande (Nadep Kaka) of Maharashtra, "
+            "<b>NADEP composting</b> is an aerobic decomposition method that converts small quantities "
+            "of cow dung into large quantities of nutrient-rich organic compost (approx. 3 tonnes per "
+            "tank cycle) without turning the heap."
+        ),
+        P("Tank Design &amp; Dimensions", S_H2),
+        B("<b>Standard Tank Size:</b> Rectangular brick tank of <b>10 ft (L) × 6 ft (W) × 3 ft (H)</b> (approx. 3.0 m × 1.8 m × 0.9 m) built above ground."),
+        B("<b>Aeration Holes:</b> Honeycombed brick walls with <b>7-inch (18 cm)</b> ventilation gaps every two brick courses to ensure continuous aerobic airflow."),
+        P("Raw Materials Required (Per Tank)", S_H2),
+        B("<b>Farm / Organic Waste:</b> 1,400–1,500 kg of dry leaves, straw, weeds, and crop residues."),
+        B("<b>Cow Dung:</b> 90–100 kg (mixed into slurry with 125–150 L water)."),
+        B("<b>Fine Sieved Soil:</b> 1,500–1,750 kg (dry, stone-free topsoil to provide microbes and absorb moisture)."),
+        B("<b>Water:</b> 1,500–2,000 L applied in stages during filling and maintenance."),
+        P("Step-by-Step Filling Procedure", S_H2),
+        B("<b>1. Plastering:</b> Coat the inner walls and floor of the tank with cow dung slurry before filling."),
+        B("<b>2. Layer 1 (Organic Waste):</b> Spread a 15 cm (6-inch) layer of chopped plant/crop residues (100–120 kg)."),
+        B("<b>3. Layer 2 (Dung Slurry):</b> Sprinkle cow dung slurry (4–5 kg dung in 125 L water) evenly over the plant layer."),
+        B("<b>4. Layer 3 (Sieved Soil):</b> Spread a 2–3 cm layer of fine sieved soil (50–60 kg) over the moistened residue."),
+        B("<b>5. Repeat Layering:</b> Repeat Layers 1, 2, and 3 until the tank is filled 1.5 ft above the top edge in a dome/hut shape (approx. 10–12 cycles)."),
+        B("<b>6. Sealing:</b> Seal the entire top dome with a 7–8 cm layer of soil and plaster with cow dung–mud paste to prevent moisture loss and nitrogen volatilization."),
+        B("<b>7. Maintenance &amp; Harvest:</b> Seal any cracks that appear; sprinkle water through aeration holes if dry. Ready in <b>90–120 days</b> as dark, friable, odourless compost."),
+        PageBreak(),
+
+        # 7. Preparation of Vermiwash (1-2 pages)
+        P("Preparation of Vermiwash", S_H1),
+        Spacer(1, 6),
+        P(
+            "<b>Vermiwash</b> is a clear, pale-brown liquid bio-extract collected after water "
+            "percolates through a column of active earthworms and organic bedding. It contains "
+            "soluble plant nutrients, mucus secretions of earthworms, enzymes, vitamins, plant growth "
+            "hormones (auxins, cytokinins), and beneficial microbes."
+        ),
+        P("Materials Required for Vermiwash Unit", S_H2),
+        B("<b>Container:</b> 1 plastic or cement barrel/drum (200 L capacity) fitted with a tap/valve at the bottom."),
+        B("<b>Filter Base:</b> Broken bricks/gravel (10 cm), coarse river sand (10 cm), and loamy soil (15 cm)."),
+        B("<b>Organic Bedding:</b> Partially decomposed cow dung (25–30 kg) + chopped dry/green straw (15–20 kg)."),
+        B("<b>Earthworms:</b> 1,000–1,500 adult <i>Eisenia fetida</i>."),
+        B("<b>Drip Arrangement:</b> An earthen pot or plastic bucket with a tiny bottom hole suspended above the drum for slow continuous dripping."),
+        P("Step-by-Step Preparation Procedure", S_H2),
+        B("<b>Step 1:</b> Fix a tap at the base of the 200 L drum and place it on a raised stand."),
+        B("<b>Step 2:</b> Lay 10 cm of broken bricks/stones at the bottom, followed by 10 cm of coarse sand (acts as a biological filter)."),
+        B("<b>Step 3:</b> Add a 15 cm layer of moist loamy garden soil, then 25–30 cm of pre-decomposed cow dung and organic waste."),
+        B("<b>Step 4:</b> Release 1,000–1,500 earthworms onto the moist layer and allow 15 days for earthworm establishment and multiplication."),
+        B("<b>Step 5:</b> Hang the earthen pot filled with water above the drum so water drips slowly (approx. 4–5 L/day) through the worm-worked column."),
+        B("<b>Step 6:</b> Keep the bottom tap open after 15 days and collect the nutrient-rich vermiwash in a clean container."),
+        P("Dilution, Application &amp; Benefits", S_H2),
+        B("<b>Foliar Spray:</b> Dilute <b>1:10</b> with water (100 ml vermiwash in 1 L water) and spray during morning/evening to boost flowering, fruit set, and pest resistance."),
+        B("<b>Soil Drench / Seed Treatment:</b> Dilute <b>1:5</b> for root drenching; improves seedling vigour and soil microbial population."),
+        PageBreak(),
+
+        # 8. Lecture on Natural Farming & Applications (Jeevamrit, Beejamrit, Neemastra, Brahmastra, Agniastra)
+        P("Lecture on Natural Farming &amp; Bio-Formulation Applications", S_H1),
+        Spacer(1, 6),
+        P(
+            "Natural Farming (Zero-Budget Natural Farming / Subhash Palekar Natural Farming) is a "
+            "chemical-free, low-cost farming system rooted in Indian ecological wisdom. It works in "
+            "harmony with nature by activating native soil microorganisms, earthworms, and natural "
+            "predators instead of relying on purchased synthetic inputs."
+        ),
+        P("Four Pillars of Natural Farming", S_H2),
+        B("<b>1. Jeevamrit:</b> Microbial culture that multiplies beneficial soil bacteria and fungi."),
+        B("<b>2. Beejamrit:</b> Natural seed and seedling treatment protecting against soil- and seed-borne pathogens."),
+        B("<b>3. Acchadana (Mulching):</b> Soil, straw, and live intercrop mulching to conserve moisture and build humus."),
+        B("<b>4. Whapasa (Soil Aeration):</b> Maintaining an optimal balance of air and water vapour in the root zone (reducing irrigation water by up to 50%)."),
+        Spacer(1, 6),
+        P("Application 1: Preparation of Jeevamrit", S_H2),
+        B("<b>Ingredients (for 1 Acre):</b> 200 L water, 10 kg fresh desi cow dung, 10 L desi cow urine, 2 kg jaggery (or sweet fruit pulp), 2 kg pulse flour (besan), and 1 handful of undisturbed forest/bund soil."),
+        B("<b>Procedure:</b> Mix all ingredients in a 200 L plastic drum. Cover with a breathable jute sack in shade and stir clockwise twice daily for <b>48–72 hours</b> for fermentation."),
+        B("<b>Application:</b> Apply 200 L/acre with irrigation water every 15 days or spray diluted (10%) on crops."),
+        Spacer(1, 6),
+        P("Application 2: Preparation of Beejamrit", S_H2),
+        B("<b>Ingredients (for 100 kg Seed):</b> 20 L water, 5 kg fresh desi cow dung, 5 L desi cow urine, 50 g slaked lime (chuna), and 1 handful of forest/bund soil."),
+        B("<b>Procedure:</b> Tie 5 kg cow dung in a cotton cloth and suspend in 20 L water for 12 hours; squeeze out the extract. Dissolve 50 g lime in 1 L water overnight. Mix dung extract, 5 L cow urine, lime water, and forest soil thoroughly."),
+        B("<b>Application:</b> Coat seeds uniformly with Beejamrit and shade-dry before sowing (dip roots of seedlings for 5–10 minutes before transplanting)."),
+        PageBreak(),
+
+        P("Natural Pest Repellents &amp; Botanical Formulations", S_H1),
+        Spacer(1, 6),
+        P("Application 3: Preparation of Neemastra (For Sucking Pests &amp; Mealy Bugs)", S_H2),
+        B("<b>Ingredients:</b> 100 L water, 5 L desi cow urine, 2 kg fresh desi cow dung, and 5 kg crushed neem leaves (or 5 kg neem seed kernel powder)."),
+        B("<b>Procedure:</b> Mix all ingredients in a drum, cover with a gunny bag, and ferment in shade for <b>48 hours</b>, stirring twice daily clockwise. Filter through a muslin cloth before spraying."),
+        B("<b>Target Pests &amp; Dose:</b> Effective against aphids, jassids, whiteflies, thrips, and mealy bugs. Spray undiluted (200 L/acre) or 10% foliar spray."),
+        Spacer(1, 6),
+        P("Application 4: Preparation of Brahmastra (For Borers &amp; Large Caterpillars)", S_H2),
+        B("<b>Ingredients:</b> 10 L desi cow urine + 3 kg crushed neem leaves + 2 kg each of crushed leaves of <b>custard apple (sitaphal), papaya, pomegranate, guava, and lantana/datura</b> (any 5 bitter/alkaloid-rich leaves)."),
+        B("<b>Procedure:</b> Boil the mixture in a covered earthen/steel pot until 4–5 boils occur (reduce slightly). Cool for <b>48 hours</b> in shade and filter through cloth. Stores safely for up to 6 months."),
+        B("<b>Target Pests &amp; Dose:</b> Controls fruit borers, pod borers, stem borers, and leaf-eating caterpillars. Dilute <b>2–3 L in 100 L water</b> for foliar spray."),
+        Spacer(1, 6),
+        P("Application 5: Preparation of Agniastra (For Severe Leaf Rollers &amp; Stem Borers)", S_H2),
+        B("<b>Ingredients:</b> 10 L desi cow urine, 1 kg tobacco leaf powder, 500 g crushed green chillies, 500 g crushed garlic paste, and 5 kg crushed neem leaves."),
+        B("<b>Procedure:</b> Mix all ingredients and boil slowly until 4–5 boils occur. Cool and ferment for <b>48 hours</b>, stirring twice daily, then strain through cloth."),
+        B("<b>Target Pests &amp; Dose:</b> Highly effective against stem borers, fruit borers, and leaf rollers. Dilute <b>2.5–3 L in 100 L water</b> and spray during evening hours."),
+        Spacer(1, 8),
+        styled_table(
+            [
+                ["Formulation", "Primary Purpose", "Fermentation / Prep", "Standard Field Dose"],
+                ["Jeevamrit", "Soil microbial &amp; nutrient booster", "48–72 hrs shade fermentation", "200 L/acre with irrigation"],
+                ["Beejamrit", "Seed &amp; seedling protection", "12–24 hrs soak &amp; mix", "Coat 100 kg seeds / root dip"],
+                ["Neemastra", "Sucking pests (aphids, mealy bug)", "48 hrs shade fermentation", "100–200 L/acre foliar spray"],
+                ["Brahmastra", "Pod/fruit borers &amp; caterpillars", "Boil + 48 hrs cooling", "2–3 L per 100 L water"],
+                ["Agniastra", "Severe borers &amp; leaf rollers", "Boil + 48 hrs cooling", "2.5–3 L per 100 L water"],
+            ],
+            [1.1 * inch, 2.0 * inch, 1.7 * inch, 1.8 * inch],
+        ),
+    ]))
 
     # P106: Conclusion
     p106_imgs = extract_page_images(orig, 106)
