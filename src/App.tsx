@@ -7,9 +7,11 @@ import {
   Eye,
   FileText,
   Loader2,
+  MessageSquare,
   MoveHorizontal,
   Send,
   Upload,
+  X,
 } from 'lucide-react';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -72,7 +74,6 @@ const PdfPageCard: React.FC<PdfPageCardProps> = ({
   const [sliderPos, setSliderPos] = useState(50);
   const draggingRef = useRef(false);
 
-  // Lazy-render when near viewport + detect active page on scroll
   useEffect(() => {
     const el = cardRef.current;
     if (!el) return;
@@ -101,7 +102,7 @@ const PdfPageCard: React.FC<PdfPageCardProps> = ({
           onBecomeActive(pageNumber);
         }
       },
-      { threshold: 0.45 }
+      { threshold: 0.35 }
     );
 
     renderObserver.observe(el);
@@ -112,7 +113,6 @@ const PdfPageCard: React.FC<PdfPageCardProps> = ({
     };
   }, [currentPdf, previousPdf, pageNumber, afterImg, beforeImg, onBecomeActive]);
 
-  // Reset cached images if PDF document instance changes
   useEffect(() => {
     setAfterImg(null);
     setBeforeImg(null);
@@ -143,12 +143,12 @@ const PdfPageCard: React.FC<PdfPageCardProps> = ({
       }}
       className="relative w-full rounded-xl overflow-hidden border border-slate-800 bg-white shadow-2xl select-none"
     >
-      <div className="absolute bottom-2.5 right-2.5 z-10 px-2 py-0.5 rounded bg-slate-950/75 text-slate-200 text-[11px] font-medium pointer-events-none">
+      <div className="absolute bottom-2 right-2 z-10 px-2 py-0.5 rounded bg-slate-950/75 text-slate-200 text-[10px] sm:text-[11px] font-medium pointer-events-none">
         Page {pageNumber}
       </div>
 
       {!afterImg ? (
-        <div className="h-[780px] flex items-center justify-center bg-slate-900 text-slate-500 text-xs gap-2">
+        <div className="h-[460px] sm:h-[760px] flex items-center justify-center bg-slate-900 text-slate-500 text-xs gap-2">
           <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
           Loading Page {pageNumber}...
         </div>
@@ -175,10 +175,10 @@ const PdfPageCard: React.FC<PdfPageCardProps> = ({
             />
           </div>
 
-          <div className="absolute top-3 left-3 px-2 py-1 rounded bg-slate-950/80 text-rose-300 text-[11px] font-bold pointer-events-none">
+          <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-slate-950/80 text-rose-300 text-[10px] sm:text-[11px] font-bold pointer-events-none">
             BEFORE ({previousLabel || 'Prev'})
           </div>
-          <div className="absolute top-3 right-3 px-2 py-1 rounded bg-slate-950/80 text-emerald-300 text-[11px] font-bold pointer-events-none">
+          <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-slate-950/80 text-emerald-300 text-[10px] sm:text-[11px] font-bold pointer-events-none">
             AFTER ({currentLabel || 'New'})
           </div>
 
@@ -189,7 +189,7 @@ const PdfPageCard: React.FC<PdfPageCardProps> = ({
               draggingRef.current = true;
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             }}
-            className="absolute top-0 bottom-0 -translate-x-1/2 z-20 w-8 flex items-center justify-center cursor-ew-resize"
+            className="touch-none absolute top-0 bottom-0 -translate-x-1/2 z-20 w-10 flex items-center justify-center cursor-ew-resize"
           >
             <div className="w-0.5 h-full bg-indigo-500" />
             <div className="absolute w-8 h-8 rounded-full bg-indigo-600 border-2 border-white shadow-lg flex items-center justify-center text-white">
@@ -215,6 +215,7 @@ export function App() {
   const [comments, setComments] = useState<PageComment[]>([]);
   const [commentText, setCommentText] = useState('');
   const [copied, setCopied] = useState(false);
+  const [mobileNotesOpen, setMobileNotesOpen] = useState(false);
 
   const [uploading, setUploading] = useState(false);
   const [summaryInput, setSummaryInput] = useState('');
@@ -322,49 +323,116 @@ export function App() {
 
   const pageComments = comments.filter((c) => c.pageNumber === activePage);
 
+  const NotesPanel = (
+    <div className="flex flex-col h-full bg-slate-900">
+      <div className="p-3.5 border-b border-slate-800 flex items-center justify-between gap-2">
+        <span className="text-xs font-bold text-white">
+          Notes for Page {activePage} ({pageComments.length})
+        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCopyComments}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-indigo-300 font-medium"
+          >
+            {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+            {copied ? 'Copied!' : `Copy (${comments.length})`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileNotesOpen(false)}
+            className="lg:hidden p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+        {pageComments.length === 0 ? (
+          <p className="text-xs text-slate-500 text-center py-8">
+            No notes on Page {activePage} yet.
+          </p>
+        ) : (
+          pageComments.map((c) => (
+            <div
+              key={c.id}
+              className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-200 space-y-1"
+            >
+              <p>{c.text}</p>
+              <p className="text-[10px] text-slate-500">
+                {new Date(c.createdAt).toLocaleString()}
+              </p>
+            </div>
+          ))
+        )}
+      </div>
+
+      <form onSubmit={handleAddComment} className="p-3 border-t border-slate-800 flex gap-2">
+        <input
+          type="text"
+          value={commentText}
+          onChange={(e) => setCommentText(e.target.value)}
+          placeholder={`Note for Page ${activePage}...`}
+          className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
+        />
+        <button
+          type="submit"
+          disabled={!commentText.trim()}
+          className="px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white"
+        >
+          <Send className="w-3.5 h-3.5" />
+        </button>
+      </form>
+    </div>
+  );
+
   return (
-    <div className="h-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
+    <div className="h-[100dvh] flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
       {/* Header */}
-      <header className="shrink-0 border-b border-slate-800 bg-slate-900 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
+      <header className="shrink-0 border-b border-slate-800 bg-slate-900 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-8 h-8 shrink-0 rounded-lg bg-indigo-600 flex items-center justify-center">
             <FileText className="w-4 h-4 text-white" />
           </div>
-          <div>
-            <h1 className="text-sm font-bold text-white">
-              Priya&apos;s Thesis PDF — Live Review
+          <div className="min-w-0">
+            <h1 className="text-xs sm:text-sm font-bold text-white truncate">
+              Priya&apos;s Thesis PDF
             </h1>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">
               {meta?.hasCurrent
-                ? `Current: ${meta.currentLabel}${
+                ? `${meta.currentLabel}${
                     meta.updatedAt
-                      ? ` • Updated ${new Date(meta.updatedAt).toLocaleString()}`
+                      ? ` • ${new Date(meta.updatedAt).toLocaleDateString()}`
                       : ''
                   }`
-                : 'Waiting for PDF upload'}
+                : 'Waiting for PDF'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {previousPdf && (
             <button
               type="button"
               onClick={() => setCompareSlider((s) => !s)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold border transition-colors ${
                 compareSlider
                   ? 'bg-indigo-600 text-white border-indigo-500'
                   : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
               }`}
             >
               {compareSlider ? <MoveHorizontal className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              {compareSlider ? 'Before / After Slider ON' : 'Compare Before / After'}
+              <span className="hidden sm:inline">
+                {compareSlider ? 'Before / After ON' : 'Compare Before / After'}
+              </span>
+              <span className="sm:hidden">{compareSlider ? 'Slider ON' : 'Compare'}</span>
             </button>
           )}
 
           {totalPages > 0 && (
-            <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs">
-              <span className="text-slate-400">Page</span>
+            <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] sm:text-xs">
+              <span className="text-slate-400 hidden sm:inline">Page</span>
               <input
                 type="number"
                 min={1}
@@ -374,32 +442,41 @@ export function App() {
                   const val = parseInt(e.target.value, 10);
                   if (!isNaN(val)) jumpToPage(val);
                 }}
-                className="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-white"
+                className="w-10 sm:w-12 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-center text-white"
               />
-              <span className="text-slate-400">of {totalPages}</span>
+              <span className="text-slate-400">/ {totalPages}</span>
             </div>
           )}
 
           <button
             type="button"
+            onClick={() => setMobileNotesOpen(true)}
+            className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-semibold text-slate-200"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-indigo-400" />
+            Notes ({pageComments.length})
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowUploadBox((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] sm:text-xs font-semibold text-slate-200"
           >
             <Upload className="w-3.5 h-3.5" />
-            Update PDF
+            <span className="hidden sm:inline">Update PDF</span>
           </button>
         </div>
       </header>
 
       {/* Upload Bar */}
       {showUploadBox && (
-        <div className="shrink-0 bg-slate-900/90 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
+        <div className="shrink-0 bg-slate-900/90 border-b border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center gap-2 text-xs">
           <input
             type="text"
             value={summaryInput}
             onChange={(e) => setSummaryInput(e.target.value)}
-            placeholder="What did you change? (optional note for Priya)"
-            className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white placeholder:text-slate-500"
+            placeholder="What changed? (optional)"
+            className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white placeholder:text-slate-500"
           />
           <input
             ref={fileInputRef}
@@ -415,45 +492,37 @@ export function App() {
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold"
           >
             {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-            {uploading ? 'Uploading...' : 'Choose PDF & Update Live'}
+            {uploading ? 'Uploading...' : 'Choose PDF'}
           </button>
         </div>
       )}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-row overflow-hidden relative">
         {/* Continuous Smooth Vertical PDF Scroll */}
-        <main className="flex-1 overflow-y-auto scroll-smooth p-4 md:p-6 bg-slate-950">
+        <main className="flex-1 min-w-0 h-full overflow-y-auto scroll-smooth p-2.5 sm:p-6 bg-slate-950">
           {loading ? (
             <div className="h-full flex flex-col items-center justify-center gap-2 text-slate-400">
               <Loader2 className="w-7 h-7 animate-spin text-indigo-400" />
               <p className="text-xs">Loading live PDF...</p>
             </div>
           ) : !currentPdf ? (
-            <div className="h-full flex items-center justify-center">
+            <div className="h-full flex items-center justify-center p-4">
               <div className="max-w-md text-center space-y-3 bg-slate-900 border border-slate-800 rounded-2xl p-6">
                 <FileText className="w-10 h-10 mx-auto text-indigo-400" />
                 <h2 className="text-base font-bold text-white">No PDF uploaded yet</h2>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Click <strong>Update PDF</strong> above to upload Priya&apos;s PDF directly to this live server. Nothing is pushed to GitHub — Priya will see it live here right away.
+                  Click the upload button above to upload Priya&apos;s PDF directly to this live server.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setShowUploadBox(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  Upload PDF Now
-                </button>
               </div>
             </div>
           ) : (
-            <div className="w-full max-w-3xl mx-auto space-y-5 pb-10">
+            <div className="w-full max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-10">
               {meta?.summary && (
-                <div className="px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-200">
+                <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px] sm:text-xs text-emerald-200">
                   <strong>Latest Update ({meta.currentLabel}):</strong> {meta.summary}
                 </div>
               )}
@@ -477,59 +546,19 @@ export function App() {
           )}
         </main>
 
-        {/* Simple Comments Sidebar */}
-        <aside className="w-full lg:w-80 shrink-0 bg-slate-900 border-l border-slate-800 flex flex-col h-full">
-          <div className="p-3.5 border-b border-slate-800 flex items-center justify-between">
-            <span className="text-xs font-bold text-white">
-              Notes for Page {activePage} ({pageComments.length})
-            </span>
-            <button
-              type="button"
-              onClick={handleCopyComments}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-indigo-300 font-medium"
-            >
-              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-              {copied ? 'Copied!' : `Copy All (${comments.length})`}
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
-            {pageComments.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-8">
-                No notes on Page {activePage} yet.
-              </p>
-            ) : (
-              pageComments.map((c) => (
-                <div
-                  key={c.id}
-                  className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-200 space-y-1"
-                >
-                  <p>{c.text}</p>
-                  <p className="text-[10px] text-slate-500">
-                    {new Date(c.createdAt).toLocaleString()}
-                  </p>
-                </div>
-              ))
-            )}
-          </div>
-
-          <form onSubmit={handleAddComment} className="p-3 border-t border-slate-800 flex gap-2">
-            <input
-              type="text"
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder={`Note for Page ${activePage}...`}
-              className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-            <button
-              type="submit"
-              disabled={!commentText.trim()}
-              className="px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white"
-            >
-              <Send className="w-3.5 h-3.5" />
-            </button>
-          </form>
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block w-80 shrink-0 border-l border-slate-800 h-full">
+          {NotesPanel}
         </aside>
+
+        {/* Mobile Slide-Up Notes Drawer */}
+        {mobileNotesOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end">
+            <div className="w-full h-[65dvh] rounded-t-2xl overflow-hidden border-t border-slate-700 shadow-2xl">
+              {NotesPanel}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
