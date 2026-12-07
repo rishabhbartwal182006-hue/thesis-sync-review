@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/comparisonstage.tsx","./src/components/reviewsidebar.tsx","./src/components/uploadversionmodal.tsx","./src/data/seedthesis.ts","./src/utils/pdfprocessor.ts","./src/utils/pptxprocessor.ts"],"version":"5.7.3"}
